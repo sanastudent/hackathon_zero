@@ -1,0 +1,12 @@
+﻿{
+    "timestamp":  "2026-02-23 20:41:24",
+    "status":  "EMPTY_INBOX",
+    "exitCode":  0,
+    "elapsedSec":  20,
+    "msgCount":  0,
+    "firstFrom":  null,
+    "firstSubject":  null,
+    "errorDetail":  "",
+    "rawFile":  "C:\\Users\\User\\Desktop\\hackathon_zero\\Logs\\gmail_test_raw.txt",
+    "resultFile":  "C:\\Users\\User\\Desktop\\hackathon_zero\\Logs\\gmail_test_result.json"
+}

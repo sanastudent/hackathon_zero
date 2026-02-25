@@ -1,0 +1,29 @@
+{
+  "mcpServers": {
+    "gmail": {
+      "command": "python",
+      "args": [".claude/gmail_fastmcp.py"],
+      "env": {
+        "PYTHONUNBUFFERED": "1",
+        "GMAIL_DEMO_MODE": "false"
+      }
+    },
+    "whatsapp": {
+      "command": "python",
+      "args": [".claude/whatsapp_fastmcp.py"],
+      "env": {
+        "SESSION_PATH": "Secure/whatsapp_session/",
+        "KEYWORDS": "invoice,payment,urgent,help,pricing",
+        "HEADLESS": "false",
+        "PYTHONUNBUFFERED": "1",
+        "AUTO_INIT_BROWSER": "true",
+        "CONNECTION_MONITOR_INTERVAL": "30",
+        "KEEPALIVE_INTERVAL": "10",
+        "SESSION_SAVE_INTERVAL": "120",
+        "RECONNECT_BASE_DELAY": "2",
+        "RECONNECT_MAX_DELAY": "60",
+        "RECONNECT_MAX_ATTEMPTS": "10"
+      }
+    }
+  }
+}

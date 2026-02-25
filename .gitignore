@@ -1,0 +1,61 @@
+# Bronze Tier AI Employee - Git Ignore
+
+# Watcher state (runtime data)
+.claude/watcher_state.txt
+
+# Logs (audit trail - keep in vault, ignore in git)
+Logs/*.log
+*.log
+
+# Temporary files
+*.tmp
+*.swp
+*~
+
+# OS-specific
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor directories
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Environment files (if any created)
+.env
+.env.local
+.env.*.local
+
+# WhatsApp session data (sensitive browser state)
+Secure/whatsapp_session/
+
+# Playwright browser profile (contains session cookies/cache)
+.whatsapp_session/
+
+# Backup files
+*.bak
+
+# Windows NUL device artifact
+nul
+
+# Runtime deduplication state
+.claude/.gmail_dedupe.json
+
+# Local Claude settings (machine-specific)
+.claude/settings.local.json
+
+# Node modules (if any tools installed)
+node_modules/
+
+# Python cache (if any scripts added)
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Obsidian workspace (user-specific)
+.obsidian/workspace
+.obsidian/workspace.json
+.trash/

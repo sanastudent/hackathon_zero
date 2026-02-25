@@ -1,0 +1,13 @@
+# Gmail Filter List - Silver Tier
+# Emails matching these patterns will be skipped by the Gmail watcher.
+# One entry per line. Lines starting with # are comments.
+# Empty lines are ignored.
+#
+# Supported formats:
+#   Exact match:    sender@example.com
+#   Domain wildcard: *@domain.com
+#
+# Examples (uncomment to activate):
+# *@newsletter.example.com
+# noreply@github.com
+# *@marketing.company.com
