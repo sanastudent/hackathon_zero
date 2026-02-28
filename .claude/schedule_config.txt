@@ -1,0 +1,8 @@
+# Schedule Configuration - Silver Tier
+# Used by Windows Task Scheduler / cron for automated operations
+
+daily_briefing_time=08:00
+weekly_summary_time=09:00
+weekly_summary_day=Monday
+timezone=US/Eastern
+gmail_poll_interval_minutes=5
