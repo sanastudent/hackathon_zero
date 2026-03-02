@@ -24,6 +24,13 @@
         "RECONNECT_MAX_DELAY": "60",
         "RECONNECT_MAX_ATTEMPTS": "10"
       }
+    },
+    "odoo": {
+      "command": "python",
+      "args": [".claude/odoo_mcp.py"],
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
     }
   }
 }

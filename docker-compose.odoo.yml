@@ -1,0 +1,54 @@
+version: "3.8"
+
+# Odoo 17 Community + PostgreSQL for AI Employee project
+# Run: docker compose -f docker-compose.odoo.yml up -d
+# Stop: docker compose -f docker-compose.odoo.yml down
+# Odoo UI: http://localhost:8069
+# Master password: admin  (for DB manager page)
+
+services:
+
+  odoo-db:
+    image: postgres:15
+    container_name: odoo_postgres
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo19pass
+    volumes:
+      - odoo_pg_data:/var/lib/postgresql/data
+    networks:
+      - odoo_net
+    restart: unless-stopped
+
+  odoo:
+    image: odoo:17
+    container_name: odoo_app
+    depends_on:
+      - odoo-db
+    ports:
+      - "8069:8069"
+    environment:
+      HOST: odoo-db
+      PORT: 5432
+      USER: odoo
+      PASSWORD: odoo19pass
+    volumes:
+      - odoo_web_data:/var/lib/odoo
+      - ./odoo_addons:/mnt/extra-addons
+    networks:
+      - odoo_net
+    restart: unless-stopped
+    command: >
+      --db_host odoo-db
+      --db_port 5432
+      --db_user odoo
+      --db_password odoo19pass
+
+volumes:
+  odoo_pg_data:
+  odoo_web_data:
+
+networks:
+  odoo_net:
+    driver: bridge
