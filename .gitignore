@@ -59,3 +59,17 @@ __pycache__/
 .obsidian/workspace
 .obsidian/workspace.json
 .trash/
+
+# Gold Tier: Bank statement CSV files (contain financial PII)
+Bank_Statements/*.csv
+
+# Gold Tier: Finance deduplication state (runtime)
+.claude/utils/.finance_dedupe.json
+
+# Gold Phase 2: Facebook + Instagram session data (sensitive browser state)
+Secure/facebook_session/
+Secure/instagram_session/
+
+# Gold Phase 2: Watcher deduplication state (runtime)
+.claude/.facebook_watcher_dedupe.json
+.claude/.instagram_watcher_dedupe.json
