@@ -24,6 +24,61 @@
         "RECONNECT_MAX_DELAY": "60",
         "RECONNECT_MAX_ATTEMPTS": "10"
       }
+    },
+    "odoo": {
+      "command": "python",
+      "args": [".claude/odoo_mcp.py"],
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
+    },
+    "facebook": {
+      "command": "python",
+      "args": [".claude/facebook_mcp.py"],
+      "env": {
+        "SESSION_PATH": "Secure/facebook_session/",
+        "HEADLESS": "false",
+        "PYTHONUNBUFFERED": "1",
+        "AUTO_INIT_BROWSER": "true",
+        "CONNECTION_MONITOR_INTERVAL": "30",
+        "KEEPALIVE_INTERVAL": "10",
+        "SESSION_SAVE_INTERVAL": "120",
+        "RECONNECT_BASE_DELAY": "2",
+        "RECONNECT_MAX_DELAY": "60",
+        "RECONNECT_MAX_ATTEMPTS": "10"
+      }
+    },
+    "instagram": {
+      "command": "python",
+      "args": [".claude/instagram_mcp.py"],
+      "env": {
+        "SESSION_PATH": "Secure/instagram_session/",
+        "HEADLESS": "false",
+        "PYTHONUNBUFFERED": "1",
+        "AUTO_INIT_BROWSER": "false",
+        "CONNECTION_MONITOR_INTERVAL": "30",
+        "KEEPALIVE_INTERVAL": "10",
+        "SESSION_SAVE_INTERVAL": "120",
+        "RECONNECT_BASE_DELAY": "2",
+        "RECONNECT_MAX_DELAY": "60",
+        "RECONNECT_MAX_ATTEMPTS": "10"
+      }
+    },
+    "twitter": {
+      "command": "python",
+      "args": [".claude/twitter_playwright_mcp.py"],
+      "env": {
+        "SESSION_PATH": "Secure/twitter_session/",
+        "HEADLESS": "false",
+        "PYTHONUNBUFFERED": "1",
+        "AUTO_INIT_BROWSER": "true",
+        "CONNECTION_MONITOR_INTERVAL": "30",
+        "KEEPALIVE_INTERVAL": "10",
+        "SESSION_SAVE_INTERVAL": "120",
+        "RECONNECT_BASE_DELAY": "2",
+        "RECONNECT_MAX_DELAY": "60",
+        "RECONNECT_MAX_ATTEMPTS": "10"
+      }
     }
   }
 }
