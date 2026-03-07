@@ -1192,27 +1192,134 @@ async def facebook_create_post(text: str, image_path: str = "") -> dict:
             except Exception as exc:
                 logger.warning("Image upload failed: %s — posting text only", exc)
 
-        # Click Post button
+        # --- Overlay detection & dismissal ---
+        overlay_selectors = [
+            'div[role="dialog"]',
+            '[aria-modal="true"]',
+            '[data-testid="login_popup"]',
+        ]
+        for ov_sel in overlay_selectors:
+            try:
+                ov = await page.query_selector(ov_sel)
+                if ov:
+                    logger.info("Overlay detected (%s) -- dismissing with Escape", ov_sel)
+                    await page.keyboard.press("Escape")
+                    await asyncio.sleep(2)
+                    break
+            except Exception:
+                pass
+
+        # --- Post button selectors ---
         post_btn_selectors = [
             '[aria-label="Post"]',
             'div[aria-label="Post"][role="button"]',
-            'button:has-text("Post")',
+            'div[role="button"]:has-text("Post")',
+            '[data-testid="react-composer-post-button"]',
+            'button[type="submit"]',
         ]
-        post_btn = None
-        for sel in post_btn_selectors:
+
+        async def _find_post_btn():
+            for sel in post_btn_selectors:
+                try:
+                    btn = await page.wait_for_selector(sel, timeout=5000)
+                    if btn:
+                        logger.info("Post button found via selector: %s", sel)
+                        return btn
+                except Exception:
+                    continue
+            return None
+
+        # --- Debug info ---
+        logger.info("Page URL before clicking Post: %s", page.url)
+        for ov_sel in overlay_selectors:
             try:
-                post_btn = await page.wait_for_selector(sel, timeout=5000)
-                if post_btn:
-                    break
+                ov = await page.query_selector(ov_sel)
+                if ov:
+                    logger.warning("Overlay still present before click: %s", ov_sel)
             except Exception:
+                pass
+
+        # --- 4-attempt retry with exponential backoff ---
+        post_clicked = False
+        assets_dir = Path(__file__).parent.parent / "Assets"
+        assets_dir.mkdir(exist_ok=True)
+
+        for attempt in range(1, 5):
+            post_btn = await _find_post_btn()
+            if not post_btn:
+                logger.warning("Attempt %d: Post button not found", attempt)
+                if attempt == 4:
+                    debug_path = str(assets_dir / "facebook_debug.png")
+                    try:
+                        await page.screenshot(path=debug_path)
+                        logger.info("Debug screenshot saved to %s", debug_path)
+                    except Exception as ss_exc:
+                        logger.warning("Screenshot failed: %s", ss_exc)
+                    log_action("FACEBOOK", "facebook_create_post", "FAIL", "error:post_button_not_found")
+                    return {"status": "fail", "message": "Could not find Post button. DOM may have changed."}
+                await asyncio.sleep(2 ** attempt)
                 continue
 
-        if not post_btn:
-            log_action("FACEBOOK", "facebook_create_post", "FAIL", "error:post_button_not_found")
-            return {"status": "fail", "message": "Could not find Post button. DOM may have changed."}
+            try:
+                if attempt == 1:
+                    logger.info("Attempt 1: normal click")
+                    await post_btn.click(timeout=10000)
+                elif attempt == 2:
+                    logger.info("Attempt 2: JS click")
+                    await page.evaluate("(el) => el.click()", post_btn)
+                elif attempt == 3:
+                    logger.info("Attempt 3: Escape + normal click")
+                    await page.keyboard.press("Escape")
+                    await asyncio.sleep(2)
+                    post_btn = await _find_post_btn()
+                    if post_btn:
+                        await post_btn.click(timeout=10000)
+                    else:
+                        raise Exception("Post button lost after Escape")
+                elif attempt == 4:
+                    logger.info("Attempt 4: page reload + retype + click")
+                    await page.reload(wait_until="domcontentloaded")
+                    await asyncio.sleep(3)
+                    for sel in composer_selectors:
+                        try:
+                            comp2 = await page.wait_for_selector(sel, timeout=5000)
+                            if comp2:
+                                await comp2.click()
+                                await asyncio.sleep(1)
+                                for char in text:
+                                    await page.keyboard.type(char)
+                                    await asyncio.sleep(random.uniform(0.03, 0.08))
+                                break
+                        except Exception:
+                            continue
+                    post_btn = await _find_post_btn()
+                    if post_btn:
+                        await page.evaluate("(el) => el.click()", post_btn)
+                    else:
+                        raise Exception("Post button not found after reload")
 
-        await post_btn.click()
-        logger.info("Post button clicked — waiting for confirmation...")
+                post_clicked = True
+                logger.info("Post button clicked on attempt %d", attempt)
+                break
+
+            except Exception as click_exc:
+                logger.warning("Attempt %d click failed: %s", attempt, click_exc)
+                if attempt == 4:
+                    debug_path = str(assets_dir / "facebook_debug.png")
+                    try:
+                        await page.screenshot(path=debug_path)
+                        logger.info("Debug screenshot saved to %s", debug_path)
+                    except Exception as ss_exc:
+                        logger.warning("Screenshot failed: %s", ss_exc)
+                    log_action("FACEBOOK", "facebook_create_post", "FAIL", f"error:click_failed:{str(click_exc)[:100]}")
+                    return {"status": "fail", "message": f"Post button click failed after 4 attempts: {str(click_exc)[:200]}"}
+                await asyncio.sleep(2 ** attempt)
+
+        if not post_clicked:
+            log_action("FACEBOOK", "facebook_create_post", "FAIL", "error:post_button_not_clicked")
+            return {"status": "fail", "message": "Post button was not clicked after all attempts."}
+
+        logger.info("Post button clicked -- waiting for confirmation...")
 
         # Wait for post to be published (URL change or success indicator)
         post_url = page.url

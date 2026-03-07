@@ -585,6 +585,20 @@ async def _get_page():
     except Exception as exc:
         logger.warning("Failed to inject init script: %s", exc)
 
+    # Restore cookies from session_state.json backup before navigating.
+    # This recovers the session when the Chromium profile is fresh or corrupted.
+    if os.path.exists(SESSION_STATE_FILE):
+        try:
+            with open(SESSION_STATE_FILE, "r", encoding="utf-8") as _f:
+                _saved = json.load(_f)
+            _ig_cookies = [c for c in _saved.get("cookies", [])
+                           if "instagram" in c.get("domain", "")]
+            if _ig_cookies:
+                await _browser.add_cookies(_ig_cookies)
+                logger.info("Restored %d Instagram cookies from session_state.json", len(_ig_cookies))
+        except Exception as _exc:
+            logger.warning("Could not restore cookies from session_state.json: %s", _exc)
+
     current_url = _page.url
     if "instagram.com" not in current_url:
         try:
@@ -970,29 +984,38 @@ async def instagram_create_post(image_path: str, caption: str) -> dict:
             return {"status": "session_expired",
                     "message": "Session expired — run setup_instagram.ps1 to re-login"}
 
-        # Click "New post" button (the + icon)
-        new_post_selectors = [
-            '[aria-label="New post"]',
-            'svg[aria-label="New post"]',
-            '[aria-label="New Post"]',
-            'a[href="/create/style/"]',
-        ]
-        new_post_btn = None
-        for sel in new_post_selectors:
-            try:
-                new_post_btn = await page.wait_for_selector(sel, timeout=5000)
-                if new_post_btn:
-                    break
-            except Exception:
-                continue
+        # Ensure we're on Instagram first
+        if "instagram.com" not in page.url or "login" in page.url:
+            await page.goto("https://www.instagram.com/", wait_until="domcontentloaded", timeout=20000)
+            await asyncio.sleep(3)
 
-        if not new_post_btn:
-            log_action("INSTAGRAM", "instagram_create_post", "FAIL", "error:new_post_btn_not_found")
-            return {"status": "fail",
-                    "message": "Could not find Instagram 'New post' button. DOM may have changed."}
+        if "/accounts/login" in page.url:
+            log_action("INSTAGRAM", "instagram_create_post", "SESSION_EXPIRED_POST_NAV")
+            return {"status": "session_expired",
+                    "message": "Session expired — run setup_instagram.ps1 to re-login"}
 
-        await new_post_btn.click()
-        await asyncio.sleep(1.5)
+        # Navigate directly to create page — /create/select/ is the correct 2025 URL
+        log_action("INSTAGRAM", "instagram_create_post", "NAV_CREATE", f"from:{page.url}")
+        await page.goto("https://www.instagram.com/create/select/", wait_until="domcontentloaded", timeout=20000)
+        await asyncio.sleep(3)
+
+        # If redirected away, fall back to clicking the New post SVG's parent link
+        if "/create/" not in page.url:
+            log_action("INSTAGRAM", "instagram_create_post", "CREATE_URL_REDIRECT", f"landed:{page.url}")
+            # The New post button is an SVG inside an <a> — click the parent <a>
+            clicked = await page.evaluate("""() => {
+                const svgs = document.querySelectorAll('svg[aria-label="New post"]');
+                for (const svg of svgs) {
+                    const link = svg.closest('a') || svg.parentElement;
+                    if (link) { link.click(); return true; }
+                }
+                return false;
+            }""")
+            if not clicked:
+                log_action("INSTAGRAM", "instagram_create_post", "FAIL", "error:new_post_btn_not_found")
+                return {"status": "fail",
+                        "message": "Could not reach Instagram create page or find New post button."}
+            await asyncio.sleep(2)
 
         # Select "Post" option if a creation modal appears (vs Reel/Story)
         try:
@@ -1006,67 +1029,229 @@ async def instagram_create_post(image_path: str, caption: str) -> dict:
         except Exception:
             pass  # Some Instagram versions go directly to file upload
 
-        # Upload image file
+        # Upload image file via file chooser (proper Playwright API for SPA file dialogs)
         logger.info("Uploading image: %s", image_path)
-        file_input = None
-        try:
-            file_input = await page.wait_for_selector('input[type=file]', timeout=10000)
-        except Exception:
-            # Try clicking "Select from computer" button
-            try:
-                select_btn = await page.wait_for_selector(
-                    'button:has-text("Select from computer"), [role="button"]:has-text("Select")',
-                    timeout=5000,
-                )
-                if select_btn:
-                    await select_btn.click()
-                    await asyncio.sleep(1)
-                    file_input = await page.wait_for_selector('input[type=file]', timeout=5000)
-            except Exception:
-                pass
+        uploaded = False
 
-        if not file_input:
+        # Strategy 1: click "Select from computer" and intercept file chooser
+        select_btn_selectors = [
+            'button:has-text("Select from computer")',
+            '[role="button"]:has-text("Select from computer")',
+            'button:has-text("Select From Computer")',
+            'div[role="button"]:has-text("Select from computer")',
+        ]
+        for btn_sel in select_btn_selectors:
+            try:
+                btn = await page.wait_for_selector(btn_sel, timeout=4000)
+                if btn:
+                    async with page.expect_file_chooser(timeout=5000) as fc_info:
+                        await btn.click()
+                    file_chooser = await fc_info.value
+                    await file_chooser.set_files(image_path)
+                    logger.info("Image uploaded via file chooser (btn: %s)", btn_sel)
+                    uploaded = True
+                    break
+            except Exception as exc:
+                logger.debug("File chooser attempt failed for %s: %s", btn_sel, exc)
+                continue
+
+        if not uploaded:
+            # Strategy 2: expect file chooser triggered by any click on page (handles drag-drop zones)
+            try:
+                async with page.expect_file_chooser(timeout=5000) as fc_info:
+                    # Click the centre of the drag-drop zone if it exists
+                    dropzone = await page.query_selector(
+                        '[role="button"][tabindex="0"], div[draggable="false"] button, '
+                        'div[style*="border"] button'
+                    )
+                    if dropzone:
+                        await dropzone.click()
+                file_chooser = await fc_info.value
+                await file_chooser.set_files(image_path)
+                logger.info("Image uploaded via file chooser (dropzone click)")
+                uploaded = True
+            except Exception as exc:
+                logger.debug("Dropzone file chooser failed: %s", exc)
+
+        if not uploaded:
+            # Strategy 3: direct hidden file input (legacy fallback)
+            file_input = None
+            for _timeout in (5000, 3000):
+                try:
+                    file_input = await page.wait_for_selector(
+                        'input[type=file]', state='attached', timeout=_timeout
+                    )
+                    if file_input:
+                        break
+                except Exception:
+                    pass
+            if not file_input:
+                found = await page.evaluate("""() => {
+                    return document.querySelectorAll('input[type=file]').length;
+                }""")
+                if found:
+                    file_input = page.locator('input[type=file]').first
+            if file_input:
+                await file_input.set_input_files(image_path)
+                # Dispatch change event so React/Vue picks it up
+                await page.evaluate("""() => {
+                    const inp = document.querySelector('input[type=file]');
+                    if (inp) {
+                        inp.dispatchEvent(new Event('change', {bubbles: true}));
+                        inp.dispatchEvent(new Event('input', {bubbles: true}));
+                    }
+                }""")
+                logger.info("Image set via hidden file input + dispatched change event")
+                uploaded = True
+
+        if not uploaded:
             log_action("INSTAGRAM", "instagram_create_post", "FAIL", "error:file_input_not_found")
             return {"status": "fail",
                     "message": "Could not find file upload input. Instagram DOM may have changed."}
 
-        await file_input.set_input_files(image_path)
-        logger.info("Image file set, waiting for preview...")
+        logger.info("Image upload triggered, waiting for crop/preview screen...")
+        # Wait for Instagram to process the image and show the crop/Next screen
         await asyncio.sleep(3)
+        # Wait up to 15s for a "Next" button or image preview to appear
+        try:
+            await page.wait_for_selector(
+                'button:has-text("Next"), [role="button"]:has-text("Next"), '
+                'div[role="button"]:has-text("Next")',
+                timeout=15000,
+            )
+            logger.info("Crop/preview screen confirmed (Next button visible)")
+        except Exception:
+            logger.info("Next button not found within 15s — proceeding anyway")
+        await asyncio.sleep(1)
 
-        # Navigate through crop/filter/caption steps — click "Next" up to 3 times
-        for step in range(3):
+        # Check for login redirect after file upload (session may be valid for viewing but not posting)
+        if "/accounts/login" in page.url:
+            log_action("INSTAGRAM", "instagram_create_post", "SESSION_EXPIRED_POST_UPLOAD",
+                       f"login_redirect:{page.url}")
+            return {"status": "session_expired",
+                    "message": "Session expired during post creation. Run instagram_login to refresh."}
+
+        logger.info("Current URL after upload: %s", page.url)
+
+        # Navigate through crop/filter/caption steps — click "Next" up to 4 times
+        def _is_on_caption_screen_js():
+            return """() => {
+                const captionSelectors = [
+                    'div[aria-label*="Write a caption"]',
+                    'div[aria-label*="caption"][contenteditable]',
+                    'div[contenteditable="true"][role="textbox"]',
+                    'textarea[aria-label*="caption"]',
+                    'div[data-lexical-editor="true"]',
+                    'div[role="textbox"]',
+                ];
+                for (const sel of captionSelectors) {
+                    const el = document.querySelector(sel);
+                    if (el) return true;
+                }
+                return false;
+            }"""
+
+        for step in range(5):
+            # Check if we're already on the caption screen
+            try:
+                on_caption = await page.evaluate(_is_on_caption_screen_js())
+                if on_caption:
+                    logger.info("Caption screen detected at step %d — stopping Next clicks", step)
+                    break
+            except Exception:
+                pass
+
             try:
                 next_btn = await page.wait_for_selector(
                     'button:has-text("Next"), [role="button"]:has-text("Next"), '
-                    'button[type="button"]:has-text("Next")',
+                    'button[type="button"]:has-text("Next"), [aria-label="Next"], '
+                    'div[role="button"]:has-text("Next")',
                     timeout=5000,
                 )
                 if next_btn:
                     await next_btn.click()
-                    await asyncio.sleep(1.5)
-                    logger.info("Clicked Next (step %d/3)", step + 1)
+                    await asyncio.sleep(2.5)
+                    logger.info("Clicked Next (step %d/5)", step + 1)
             except Exception:
+                logger.info("No Next button at step %d — may already be on caption screen", step)
                 break
 
-        # Find caption textarea
+        # Extra wait for caption screen to fully render
+        await asyncio.sleep(2)
+
+        # Find caption input — try selectors then JS-based fallback
         caption_input = None
         caption_selectors = [
+            'div[aria-label*="Write a caption"]',
+            'div[aria-label*="write a caption"]',
+            'div[aria-label*="caption"][contenteditable]',
+            'div[aria-label*="Caption"][contenteditable]',
+            'div[data-lexical-editor="true"]',
+            'div[role="textbox"]',
+            'div[contenteditable="true"][role="textbox"]',
             'textarea[aria-label*="caption"]',
             'textarea[aria-label*="Caption"]',
-            'div[aria-label*="caption"][contenteditable]',
-            'div[contenteditable="true"][role="textbox"]',
+            'div[contenteditable="true"]',
             'textarea',
         ]
         for sel in caption_selectors:
             try:
-                caption_input = await page.wait_for_selector(sel, timeout=5000)
-                if caption_input:
-                    break
+                el = await page.wait_for_selector(sel, timeout=4000)
+                if el:
+                    # Verify it's visible and has reasonable size
+                    box = await el.bounding_box()
+                    if box and box.get("width", 0) > 50:
+                        caption_input = el
+                        logger.info("Caption input found with selector: %s (w=%.0f)", sel, box.get("width", 0))
+                        break
             except Exception:
                 continue
 
+        # JS fallback: find largest visible contenteditable div
         if not caption_input:
+            logger.info("Trying JS fallback to locate caption input...")
+            try:
+                found = await page.evaluate("""() => {
+                    const candidates = Array.from(document.querySelectorAll(
+                        'div[contenteditable="true"], textarea'
+                    ));
+                    // Prefer elements with aria-label containing caption keywords
+                    for (const el of candidates) {
+                        const label = (el.getAttribute('aria-label') || '').toLowerCase();
+                        const placeholder = (el.getAttribute('data-placeholder') || '').toLowerCase();
+                        if (label.includes('caption') || placeholder.includes('caption') ||
+                            label.includes('write') || placeholder.includes('write')) {
+                            el.setAttribute('data-ig-caption-found', 'true');
+                            return true;
+                        }
+                    }
+                    // Fall back to largest visible contenteditable
+                    let best = null, bestArea = 0;
+                    for (const el of candidates) {
+                        const rect = el.getBoundingClientRect();
+                        const area = rect.width * rect.height;
+                        if (rect.width > 100 && rect.height > 30 && area > bestArea) {
+                            best = el; bestArea = area;
+                        }
+                    }
+                    if (best) { best.setAttribute('data-ig-caption-found', 'true'); return true; }
+                    return false;
+                }""")
+                if found:
+                    caption_input = await page.query_selector('[data-ig-caption-found="true"]')
+                    if caption_input:
+                        logger.info("Caption input found via JS fallback")
+            except Exception as js_err:
+                logger.warning("JS fallback failed: %s", js_err)
+
+        if not caption_input:
+            # Take a debug screenshot before failing
+            try:
+                debug_path = os.path.join(PROJECT_ROOT, "Assets", "ig_caption_debug.png")
+                await page.screenshot(path=debug_path, full_page=False)
+                logger.info("Debug screenshot saved to %s", debug_path)
+            except Exception:
+                pass
             log_action("INSTAGRAM", "instagram_create_post", "FAIL", "error:caption_input_not_found")
             return {"status": "fail", "message": "Could not find caption input. DOM may have changed."}
 

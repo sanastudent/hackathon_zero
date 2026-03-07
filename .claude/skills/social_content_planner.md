@@ -1,7 +1,7 @@
 # Social Content Planner
 
 ## PURPOSE
-Generate three coordinated social media drafts (LinkedIn, Facebook, Instagram) from a single topic in one operation. Each draft is adapted to its platform's voice, limits, and style. All three are saved to `Plans/` for independent review and approval.
+Generate four coordinated social media drafts (LinkedIn, Facebook, Instagram, Twitter/X) from a single topic in one operation. Each draft is adapted to its platform's voice, limits, and style. All four are saved to `Plans/` for independent review and approval.
 
 **Constitution Compliance**: Principle I — All three drafts require individual approval before publishing. This skill creates drafts ONLY — publishing requires separate `[APPROVED]_` workflow per platform.
 
@@ -53,15 +53,15 @@ All three drafts must share the **same core angle and key message**. The differe
 
 ### Platform-specific style guide
 
-| Attribute | LinkedIn | Facebook | Instagram |
-|-----------|----------|----------|-----------|
-| Tone | Professional, third-person insight | Conversational, first-person story | Hook-first, visual, emoji-driven |
-| Person | We/I (professional context) | I (personal, relatable) | You/I (visual narrative) |
-| Length | ≤ 3,000 chars | ≤ 63,206 chars (aim ≤ 1,000) | ≤ 2,200 chars |
-| Hashtags | 3–5 (industry terms) | 2–3 (casual) | 5–10 (mix popular + niche) |
-| Emojis | Minimal (0–2) | Optional (0–3) | Required throughout |
-| CTA | Thought leadership question | Personal engagement question | Save/tag/comment prompt |
-| Hook | Data point or contrarian insight | Relatable moment or question | Visual statement or emotion |
+| Attribute | LinkedIn | Facebook | Instagram | Twitter/X |
+|-----------|----------|----------|-----------|-----------|
+| Tone | Professional, third-person insight | Conversational, first-person story | Hook-first, visual, emoji-driven | Conversational, punchy, direct |
+| Person | We/I (professional context) | I (personal, relatable) | You/I (visual narrative) | We/You (bold statement) |
+| Length | ≤ 3,000 chars | ≤ 63,206 chars (aim ≤ 1,000) | ≤ 2,200 chars | ≤ 280 chars (strict) |
+| Hashtags | 3–5 (industry terms) | 2–3 (casual) | 5–10 (mix popular + niche) | 1–2 (or none) |
+| Emojis | Minimal (0–2) | Optional (0–3) | Required throughout | Optional (0–2) |
+| CTA | Thought leadership question | Personal engagement question | Save/tag/comment prompt | Question or trending hook |
+| Hook | Data point or contrarian insight | Relatable moment or question | Visual statement or emotion | Strongest single insight, boldly stated |
 
 ## INSTRUCTIONS
 
@@ -104,21 +104,33 @@ Follow `instagram_poster.md` Mode 1 logic:
 - **Image Path: `[IMAGE REQUIRED — assign before submitting for approval]`**
 - Save to `Plans/instagram_[slug].md`
 
-### Step 5: Cross-Platform Consistency Check
-After generating all three:
-1. Verify all three drafts cover the same **core message/angle** — a reader of all three should recognise they're from the same campaign
-2. Verify tone differentiation is clear (LinkedIn = authoritative, Facebook = personal, Instagram = visual)
-3. Verify character limits are respected
-4. Verify hashtag counts are within platform ranges
+### Step 5: Draft Twitter/X Tweet
+Follow `twitter_poster.md` Mode 1 logic:
+- Single tweet ≤280 characters — no exceptions
+- Compress the strongest single insight into the hook (first 10–15 words)
+- Add a brief CTA or question if characters allow (question, link prompt, engagement hook)
+- 1–2 hashtags maximum (include only if character budget allows after core message)
+- Optional 0–2 emojis (more casual: use one; more professional: skip)
+- If image_path is provided in the input: preserve it in metadata (image optional on Twitter)
+- Save to `Plans/twitter_[slug].md`
 
-### Step 6: Log and Report
-1. Log: `SOCIAL_PLANNER | [slug] | SUCCESS | drafts:3`
+### Step 6: Cross-Platform Consistency Check
+After generating all four:
+1. Verify all four drafts cover the same **core message/angle** — a reader of all four should recognise they're from the same campaign
+2. Verify tone differentiation is clear (LinkedIn = authoritative, Facebook = personal, Instagram = visual, Twitter = punchy/direct)
+3. Verify character limits are respected (Twitter ≤280 is strict; LinkedIn ≤3000; Instagram ≤2200)
+4. Verify hashtag counts are within platform ranges
+5. Verify the Twitter tweet is a true standalone (not an abbreviated version of another draft — it must make sense with no context)
+
+### Step 7: Log and Report
+1. Log: `SOCIAL_PLANNER | [slug] | SUCCESS | drafts:4`
 2. Inform user:
    ```
-   3 social media drafts created in Plans/:
+   4 social media drafts created in Plans/:
    - Plans/linkedin_[slug].md (LinkedIn — professional tone)
    - Plans/facebook_[slug].md (Facebook — conversational tone)
    - Plans/instagram_[slug].md (Instagram — visual/emoji tone)
+   - Plans/twitter_[slug].md (Twitter/X — ≤280 chars, punchy)
 
    IMPORTANT: Assign a real image path to Plans/instagram_[slug].md before approving for Instagram.
    Review each draft individually and move to Pending_Approval/ with [APPROVED]_ prefix to publish.
@@ -274,7 +286,7 @@ Save this if you've been putting off automating your workflow 👇
 ```
 
 ## NOTES
-- **Three drafts, three approvals**: Each platform requires its own `[APPROVED]_` file in `Pending_Approval/`
+- **Four drafts, four approvals**: Each platform requires its own `[APPROVED]_` file in `Pending_Approval/`
 - **Instagram image**: NEVER mark the image path as anything other than `[IMAGE REQUIRED]` unless the user provides a real path at creation time
 - **Independence**: The three drafts are independent — user can approve LinkedIn but hold Facebook, etc.
 - **Consistency**: Same angle, different voice — this is a content campaign, not three separate posts
